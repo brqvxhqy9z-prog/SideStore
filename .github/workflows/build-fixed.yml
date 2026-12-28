@@ -1,0 +1,24 @@
+name: Build SideStore with -20970 fix
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Apply SideSign PR 14
+        working-directory: Dependencies/SideSign
+        run: |
+          git fetch --unshallow || true
+          git apply ../../sidestore-20970.patch
+      - run: brew install ldid xcbeautify
+      - uses: maxim-lobanov/setup-xcode@v1.7.0
+        with:
+          xcode-version: "27.2"
+      - run: |
+          python3 scripts/ci/workflow.py build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SideStore-fixed
+          path: SideStore.ipa
