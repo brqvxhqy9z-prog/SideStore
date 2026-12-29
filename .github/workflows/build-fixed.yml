@@ -1,24 +1,80 @@
 name: Build SideStore with -20970 fix
-on: workflow_dispatch
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/build-fixed.yml'
+      - 'sidestore-20970.patch'
+
+concurrency:
+  group: build-fixed-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: xcode-27
+    name: Build SideStore (-20970 fix)
+    runs-on: macos-latest
+    timeout-minutes: 180
+
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+
+      - name: Runner info
+        run: |
+          sw_vers
+          xcodebuild -version
+
       - name: Apply SideSign PR 14
         working-directory: Dependencies/SideSign
         run: |
           git fetch --unshallow || true
           git apply ../../sidestore-20970.patch
-      - run: brew install ldid xcbeautify
-      - uses: maxim-lobanov/setup-xcode@v1.7.0
+
+      - name: Install tools
+        run: brew install ldid xcbeautify
+
+      - name: Select latest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
-          xcode-version: "27.2"
-      - run: |
-          python3 scripts/ci/workflow.py build
-      - uses: actions/upload-artifact@v7
+          xcode-version: latest-stable
+
+      - name: Restore Xcode cache
+        id: cache-restore
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: xcode-build-cache-fixed-${{ github.sha }}
+          restore-keys: |
+            xcode-build-cache-fixed-
+
+      - name: Build SideStore
+        run: python3 scripts/ci/workflow.py build
+
+      - name: Save Xcode cache
+        if: steps.cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: xcode-build-cache-fixed-${{ github.sha }}
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-logs
+          path: build/logs
+          if-no-files-found: ignore
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v7
         with:
           name: SideStore-fixed
           path: SideStore.ipa
