@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build:
     name: Build SideStore (-20970 fix)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 180
 
     steps:
@@ -26,6 +26,7 @@ jobs:
       - name: Runner info
         run: |
           sw_vers
+          uname -m
           xcodebuild -version
 
       - name: Apply SideSign PR 14
